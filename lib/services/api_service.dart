@@ -12,7 +12,7 @@ class ApiService {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'username': username, 'password': password}),
     );
-    if (response.statusCode != 200) {
+    if (response.statusCode != 200 && response.statusCode != 201) {
       throw Exception('Invalid username or password');
     }
     final data = jsonDecode(response.body) as Map<String, dynamic>;
