@@ -1,11 +1,49 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
+import '../services/api_service.dart';
 import '../utils/theme.dart';
 
-class CartScreen extends StatelessWidget {
+class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
+
+  @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  final _api = ApiService();
+  bool _isCheckingOut = false;
+
+  Future<void> _checkout(CartProvider cart) async {
+    final userId = context.read<AuthProvider>().user?.id;
+    if (userId == null) return;
+    setState(() => _isCheckingOut = true);
+    try {
+      await _api.createCart(
+        userId: userId,
+        products: cart.items
+            .map((item) => {'productId': item.product.id, 'quantity': item.quantity})
+            .toList(),
+      );
+      cart.clear();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Order placed successfully')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Checkout failed: ${e.toString().replaceFirst('Exception: ', '')}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isCheckingOut = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -114,12 +152,14 @@ class CartScreen extends StatelessWidget {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Checkout not implemented yet')),
-                            );
-                          },
-                          child: const Text('Checkout'),
+                          onPressed: _isCheckingOut ? null : () => _checkout(cart),
+                          child: _isCheckingOut
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Text('Checkout'),
                         ),
                       ),
                     ],
